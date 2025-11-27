@@ -1,0 +1,17 @@
+{
+  "language": "python",
+  "app": ". venv/bin/activate && python3 ./main.py",
+  "projectId": "88db8377-c82f-4f49-86ed-34cd39276516",
+  "sendCrashReports": "false",
+  "terraformProviders": [],
+  "terraformModules": [
+    {
+      "name": "tf-service",
+      "source": "./terraform/service"
+    }
+  ],
+  "codeMakerOutput": "imports",
+  "context": {
+
+  }
+}

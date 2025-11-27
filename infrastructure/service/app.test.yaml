@@ -1,0 +1,31 @@
+config:
+  accountName: clarivate-proofreading-dev
+  awsRegions: ["us-west-2"]
+  deployStage:
+    manualApproval: false
+    name: Test
+    order: 10
+  ecs:
+    launchtype: FARGATE_SPOT
+  autoscale:
+    minCapacity: 1
+  alb:
+    internalAlb: true
+  codeDeploy:
+    disable: true
+  synthetics:
+    disable: true
+  defaultTags:
+    Environment: test
+  tests:
+    - name: integration
+      commands:
+        - echo Running integration tests
+        - software/integration-test/run-tests.sh
+      reports:
+       - fileFormat: JUNITXML
+         files:
+           - "software/integration-test/test_report.xml"
+    - name: acceptance
+      commands:
+        - echo Running acceptance tests

@@ -1,0 +1,20 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  annotations:
+    backstage.io/techdocs-ref: 'dir:.'
+  name: pr-bts-ocr-tool-python
+  description: Python/flask based ECS service
+  tags:
+  - flask
+  - python
+  - ecs
+  - container
+  - fargate
+  - codebuild
+  - cloudformation
+  - codepipeline
+spec:
+  type: service
+  lifecycle: production
+  owner: intellectual-property

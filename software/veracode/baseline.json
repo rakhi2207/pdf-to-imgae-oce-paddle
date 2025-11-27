@@ -1,0 +1,94 @@
+{
+  "_links": {
+    "root": {
+      "href": "/"
+    },
+    "self": {
+      "href": "/scans/7228ee80-8890-44ab-9bc6-61a508ce5d9c/findings"
+    },
+    "help": {
+      "href": "https://help.veracode.com/reader/tS9CaFwL4_lbIEWWomsJoA/ovfZGgu96UINQxIuTqRDwg"
+    }
+  },
+  "scan_id": "7228ee80-8890-44ab-9bc6-61a508ce5d9c",
+  "scan_status": "SUCCESS",
+  "message": "Scan successful. Results size: 5753 bytes",
+  "modules": [
+    "Python files within service.zip"
+  ],
+  "modules_count": 1,
+  "findings": [
+    {
+      "cwe_id": "80",
+      "display_text": "\u003cspan\u003eThis call to \u0027return item\u0027 contains a cross-site scripting (XSS) flaw.  The application populates the HTTP response with user-supplied input, allowing an attacker to embed malicious content, such as Javascript code, which will be executed in the context of the victim\u0027s browser.  XSS vulnerabilities are commonly exploited to steal or manipulate cookies, modify presentation of content, and compromise confidential information, with new attack vectors being discovered on a regular basis. \u003c/span\u003e \u003cspan\u003eUse contextual escaping on all untrusted data before using it to construct any portion of an HTTP response.  The escaping method should be chosen based on the specific use case of the untrusted data, otherwise it may not protect fully against the attack. For example, if the data is being written to the body of an HTML page, use HTML entity escaping; if the data is being written to an attribute, use attribute escaping; etc.  Both the OWASP Java Encoder library and the Microsoft AntiXSS library provide contextual escaping methods. For more details on contextual escaping, see https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html. In addition, as a best practice, always validate user-supplied input to ensure that it conforms to the expected format, using centralized data validation routines when possible.\u003c/span\u003e \u003cspan\u003eReferences: \u003ca href\u003d\"https://cwe.mitre.org/data/definitions/79.html\"\u003eCWE\u003c/a\u003e \u003ca href\u003d\"https://owasp.org/www-community/attacks/xss/\"\u003eOWASP\u003c/a\u003e \u003ca href\u003d\"https://docs.veracode.com/r/review_cleansers\"\u003eSupported Cleansers\u003c/a\u003e\u003c/span\u003e\n",
+      "files": {
+        "source_file": {
+          "file": "service/main.py",
+          "function_name": "message",
+          "function_prototype": "",
+          "line": 47,
+          "qualified_function_name": "",
+          "scope": ""
+        }
+      },
+      "gob": "B",
+      "issue_id": 1000,
+      "issue_type": "Improper Neutralization of Script-Related HTML Tags in a Web Page (Basic XSS)",
+      "issue_type_id": "taint",
+      "severity": 3,
+      "stack_dumps": {
+        "stack_dump": []
+      },
+      "title": "basic_xss_python_80"
+    },
+    {
+      "cwe_id": "80",
+      "display_text": "\u003cspan\u003eThis call to \u0027return \u0027 contains a cross-site scripting (XSS) flaw.  The application populates the HTTP response with user-supplied input, allowing an attacker to embed malicious content, such as Javascript code, which will be executed in the context of the victim\u0027s browser.  XSS vulnerabilities are commonly exploited to steal or manipulate cookies, modify presentation of content, and compromise confidential information, with new attack vectors being discovered on a regular basis. \u003c/span\u003e \u003cspan\u003eUse contextual escaping on all untrusted data before using it to construct any portion of an HTTP response.  The escaping method should be chosen based on the specific use case of the untrusted data, otherwise it may not protect fully against the attack. For example, if the data is being written to the body of an HTML page, use HTML entity escaping; if the data is being written to an attribute, use attribute escaping; etc.  Both the OWASP Java Encoder library and the Microsoft AntiXSS library provide contextual escaping methods. For more details on contextual escaping, see https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html. In addition, as a best practice, always validate user-supplied input to ensure that it conforms to the expected format, using centralized data validation routines when possible.\u003c/span\u003e \u003cspan\u003eReferences: \u003ca href\u003d\"https://cwe.mitre.org/data/definitions/79.html\"\u003eCWE\u003c/a\u003e \u003ca href\u003d\"https://owasp.org/www-community/attacks/xss/\"\u003eOWASP\u003c/a\u003e \u003ca href\u003d\"https://docs.veracode.com/r/review_cleansers\"\u003eSupported Cleansers\u003c/a\u003e\u003c/span\u003e\n",
+      "files": {
+        "source_file": {
+          "file": "service/main.py",
+          "function_name": "hello_world",
+          "function_prototype": "",
+          "line": 63,
+          "qualified_function_name": "",
+          "scope": ""
+        }
+      },
+      "gob": "B",
+      "issue_id": 1001,
+      "issue_type": "Improper Neutralization of Script-Related HTML Tags in a Web Page (Basic XSS)",
+      "issue_type_id": "taint",
+      "severity": 3,
+      "stack_dumps": {
+        "stack_dump": []
+      },
+      "title": "basic_xss_python_80"
+    },
+    {
+      "cwe_id": "117",
+      "display_text": "\u003cspan\u003eThis call to logging.Logger.info() could result in a log forging attack.  Writing unsanitized user-supplied data into a log file allows an attacker to forge log entries or inject malicious content into log files.  Corrupted log files can be used to cover an attacker\u0027s tracks or as a delivery mechanism for an attack on a log viewing or processing utility.  For example, if a web administrator uses a browser-based utility to review logs, a cross-site scripting attack might be possible. \u003c/span\u003e \u003cspan\u003eAvoid directly embedding user input in log files when possible.  Sanitize user-supplied data used to construct log entries by using a safe logging mechanism such as the OWASP ESAPI Logger, which will automatically remove unexpected carriage returns and line feeds and can be configured to use HTML entity encoding for non-alphanumeric data.   Only create a custom blocklist when absolutely necessary.  Always validate user-supplied input to ensure that it conforms to the expected format, using centralized data validation routines when possible.\u003c/span\u003e \u003cspan\u003eReferences: \u003ca href\u003d\"https://cwe.mitre.org/data/definitions/117.html\"\u003eCWE\u003c/a\u003e \u003ca href\u003d\"https://owasp.org/www-community/attacks/Log_Injection\"\u003eOWASP\u003c/a\u003e\u003c/span\u003e\n",
+      "files": {
+        "source_file": {
+          "file": "service/main.py",
+          "function_name": "hello_world",
+          "function_prototype": "",
+          "line": 56,
+          "qualified_function_name": "",
+          "scope": ""
+        }
+      },
+      "gob": "B",
+      "issue_id": 1002,
+      "issue_type": "Improper Output Neutralization for Logs",
+      "issue_type_id": "taint",
+      "severity": 3,
+      "stack_dumps": {
+        "stack_dump": []
+      },
+      "title": "log_forging_python_117"
+    }
+  ],
+  "selected_modules": [],
+  "pipeline_scan": "23.11.0-0",
+  "dev_stage": "DEVELOPMENT"
+}

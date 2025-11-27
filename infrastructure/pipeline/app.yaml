@@ -1,0 +1,43 @@
+applicationName: pr-bts-ocr-tool-python-delivery
+description: A python based CDKTF application to deploy the pipeline resources to deploy the ECS service
+
+config:
+  imageBuild:
+    platform: linux/amd64
+    # for multi-arch builds: linux/amd64,linux/arm64
+    context: ../../software
+    imageRegistry: ecr
+  veracode:
+    pipelineScan:
+      - file: software/build/veracode/service.zip
+        baselineFile: software/veracode/baseline.json
+        failOnSeverity: 'Very High, High'
+        timeout: 10
+  buildAndPublish:
+    runtimeVersions:
+      nodejs: "18"
+    commands:
+      - software/traffic-tester-lambda/build-zip.sh
+      - software/veracode/build-zip.sh
+      - cd infrastructure/service
+      - build-and-publish
+  pullRequestBuild:
+    runtimeVersions:
+      nodejs: "18"
+    commands:
+      - cd software
+      - ./gradlew build buildZip jacocoSummaryReport
+  pipeline:
+    gitBranch: main
+    codeConnectionArnParameterPath: /digitalproofread/codeConnection/ARN
+    notificationEmails:
+      - Amit.Mehra@Clarivate.com
+  defaultTags:
+    BusinessUnit: Intellectual Property
+    SubBusinessUnit: Patent Services
+    Product: Digital Proofreading
+    Layer: delivery
+    Component: "pr-bts-ocr-tool-python"
+    Name: "Digital Proofreading.delivery.pr-bts-ocr-tool-python"
+    Owner: intellectual-property
+

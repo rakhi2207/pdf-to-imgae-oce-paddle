@@ -1,0 +1,9 @@
+config:
+  accountName: clarivate-proofreading-prod
+  awsRegions: ["us-west-2"]
+  deployStage:
+    manualApproval: true
+    name: Prod
+    order: 30
+  defaultTags:
+    Environment: prod

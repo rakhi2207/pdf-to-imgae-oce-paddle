@@ -1,0 +1,26 @@
+config:
+  accountName: clarivate-proofreading-dev
+  awsRegions: ["us-west-2"]
+  deployStage:
+    manualApproval: true
+    name: Stage
+    order: 20
+  autoscale:
+    minCapacity: 1
+  alb:
+    internalAlb: true
+  synthetics:
+    scheduleExpression: cron(0/5 5-17 ? * MON-FRI *)
+    # 12/hour * 13 hours * 20 days/month = 3,120 per month   @ $0.0012 => $3.744/month  defaultTags:
+  defaultTags:
+    Environment: stage
+  tests:
+    - name: performance
+      commands:
+        - cd software/performance-test
+        - pip install bzt
+        - bzt perf_test.yml -o modules.jmeter.properties.server_hostname=$SERVICE_HOSTNAME
+      reports:
+        - fileFormat: JUNITXML
+          files:
+            - "software/performance-test/**/xunit.xml"

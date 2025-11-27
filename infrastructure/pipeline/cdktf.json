@@ -1,0 +1,12 @@
+{
+  "language": "python",
+  "app": ". venv/bin/activate && python3 ./main.py",
+  "projectId": "09c7e1d5-1ca8-48db-a64a-de28ab5d900b",
+  "sendCrashReports": "false",
+  "terraformProviders": [],
+  "terraformModules": [],
+  "codeMakerOutput": "imports",
+  "context": {
+
+  }
+}

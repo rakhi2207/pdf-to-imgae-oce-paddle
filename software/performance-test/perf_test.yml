@@ -1,0 +1,54 @@
+---
+execution:
+- scenario: helloworld
+  concurrency: 10
+  ramp-up: 5s
+  hold-for: 1m30s
+- scenario: saveAndRetrieve
+  concurrency: 10
+  ramp-up: 5s
+  hold-for: 1m30s
+
+  
+scenarios:
+  helloworld:
+    think-time: 0.75
+    requests:
+      - url: https://${__P(server_hostname)}/hello-world?name=jj-${__threadNum}
+        method: GET
+        label: Hello World
+    criteria:
+      Hello World p90: p90 of Hello World>1200ms for 10s
+
+  saveAndRetrieve:
+    think-time: 0.75
+    requests:
+      - url: https://${__P(server_hostname)}/item/key${__threadNum}
+        method: PUT
+        body: "Some text for user ${__threadNum}"
+        label: Save
+      - url: https://${__P(server_hostname)}/item/key${__threadNum}
+        method: GET
+        label: Retrieve
+    criteria:
+      Save Item p90: p90 of Save>3000ms for 10s
+      Retrieve Item p90: p90 of Retrieve>3000ms for 10s
+
+reporting:
+  - module: final-stats
+  - module: console
+  - module: passfail
+    criteria:
+      - fail of saveAndRetrieve>50% for 10s, stop as failed
+  - module: junit-xml
+    data-source: pass-fail
+
+settings:
+  ramp-up-exclude: true
+
+modules:
+  jmeter:
+    properties:
+      server_hostname: <override on command line>
+
+# CLI:  bzt perf_test.yml -o modules.jmeter.properties.server_hostname=$SERVICE_HOSTNAME

@@ -1,0 +1,19 @@
+config:
+  accountName: clarivate-proofreading-dev
+  awsRegions: ["us-west-2"]
+  ecs:
+    launchtype: FARGATE_SPOT
+    cpu: 1024
+    memory: 2048
+  autoscale:
+    minCapacity: 1
+  alb:
+    internalAlb: true
+  codeDeploy:
+    disable: true
+  synthetics:
+    disable: false
+  datadog:
+    disable: true
+  defaultTags:
+    Environment: dev

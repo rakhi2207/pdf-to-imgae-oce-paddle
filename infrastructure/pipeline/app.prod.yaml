@@ -1,0 +1,5 @@
+config:
+  accountName: clarivate-proofreading-dev
+  awsRegions: ["us-west-2"]
+  defaultTags:
+    Environment: prod

@@ -1,0 +1,2 @@
+Template: ipidp-template-ecs-py
+Version: v1.0.8
