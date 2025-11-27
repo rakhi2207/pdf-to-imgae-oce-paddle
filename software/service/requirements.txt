@@ -56,31 +56,6 @@ uvicorn==0.37.0
 watchfiles==1.1.0
 websockets==15.0.1
 APScheduler==3.11.0
-psycopg2==2.9.11
-
-# pillow
-# opencv-python
-# # paddledet==2.5
-# python-multipart
-
-# shapely
-# scikit-image
-# pyclipper
-# lmdb
-# tqdm
-# numpy
-# rapidfuzz
-# opencv-contrib-python
-# cython
-# pyyaml
-# requests
-# albumentations
-# # to be compatible with albumentations
-# albucore
-# packaging
-# scikit-learn
-# paddlepaddle==3.2.0
-
 
 
 
@@ -103,6 +78,9 @@ albumentations
 albucore
 packaging
 scikit-learn
+pymupdf
+opencv-python-headless>=4.7
 
 # --- IMPORTANT: GPU Paddle ---
-paddlepaddle-gpu==3.2.0
+# paddlepaddle-gpu==2.6.2
+gunicorn==23.0.0
