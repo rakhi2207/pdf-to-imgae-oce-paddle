@@ -21,7 +21,7 @@ RUN python3.10 -m venv ${VENV_PATH} && \
 
 WORKDIR /app
 
-# Copy code early (so requirements are available)
+# Copy code
 COPY . /app
 
 # Best-effort: if .git exists, attempt git-lfs checkout inside the image (non-fatal).
@@ -37,10 +37,10 @@ RUN if [ -f service/requirements.txt ]; then \
       ${VENV_PATH}/bin/pip install --no-cache-dir -r service/requirements.txt ; \
     fi
 
-# Ensure gunicorn/uvicorn installed at minimum (defensive)
+# Defensive: ensure gunicorn & uvicorn exist
 RUN ${VENV_PATH}/bin/pip install --no-cache-dir gunicorn uvicorn || true
 
-# Install Paddle GPU and PaddleX (pinned) — keep if needed
+# Install Paddle GPU and PaddleX (if required)
 RUN ${VENV_PATH}/bin/pip install --no-cache-dir \
       paddlepaddle-gpu==3.2.0 \
       -i https://www.paddlepaddle.org.cn/packages/stable/cu118/ && \
