@@ -1,0 +1,72 @@
+name: CI/CD Pipeline - OCR Engine Model
+env:
+  AWS_ACCOUNT_ID: 975050026569
+  AWS_REGION: us-west-2
+  ECR_REPOSITORY: 975050026569.dkr.ecr.us-west-2.amazonaws.com/pr-ec2-ocr-engine-model
+permissions:
+  id-token: write
+  contents: read
+
+on:
+  push:
+    branches: ['github-actions','main']
+  workflow_dispatch:
+
+jobs:
+  build_docker_image:
+    name: Build and Push Docker Image
+    runs-on: self-hosted-dind
+    container: pti-docker.repo.clarivate.io/ghar:latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set image tag
+        id: image-info
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/heads/* ]]; then
+            REF_NAME=${GITHUB_REF#refs/heads/}
+          elif [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            REF_NAME=${GITHUB_REF#refs/tags/}
+          else
+            REF_NAME=${GITHUB_REF}
+          fi
+          CLEAN_REF_NAME=$(echo "$REF_NAME" | sed 's/\//-/g')
+          IMAGE_TAG=$ECR_REPOSITORY:$CLEAN_REF_NAME
+          echo "CLEAN_REF_NAME=$CLEAN_REF_NAME" >> $GITHUB_ENV
+          echo "IMAGE_TAG=$IMAGE_TAG" >> $GITHUB_ENV
+          echo "image-tag=$IMAGE_TAG" >> $GITHUB_OUTPUT
+          echo "branch-name=$REF_NAME" >> $GITHUB_OUTPUT
+          echo "🏷️ Image tag: $IMAGE_TAG"
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::975050026569:role/ocr-gpu-engine
+          role-session-name: github-actions-ocr-engine-model
+          aws-region: ${{ env.AWS_REGION }}
+          audience: sts.amazonaws.com
+
+      - name: Login to Amazon ECR
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build Docker image
+        run: |
+          echo "🏗️ Building Docker image for: $REF_NAME"
+          echo "🏷️ Image tag: $IMAGE_TAG"
+          docker build \
+            --platform linux/amd64 \
+            --tag $IMAGE_TAG \
+            --file software/Dockerfile \
+            .
+          echo "✅ Docker image built successfully"
+          echo "📦 Image: $IMAGE_TAG"
+
+      - name: Push image to Amazon ECR
+        run: |
+          echo "🚀 Pushing Docker image to ECR"
+          docker push $IMAGE_TAG
+          echo "✅ Image pushed successfully to ECR"
+          echo "📍 Repository: $ECR_REPOSITORY"
+          echo "🏷️ Tag: $CLEAN_REF_NAME"
