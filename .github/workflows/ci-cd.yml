@@ -9,7 +9,7 @@ permissions:
 
 on:
   push:
-    branches: ['github-actions']
+    branches: ['github-actions','main']
   workflow_dispatch:
 
 jobs:
