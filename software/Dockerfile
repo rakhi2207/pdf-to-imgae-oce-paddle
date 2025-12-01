@@ -1,3 +1,4 @@
+# software/Dockerfile
 # syntax=docker/dockerfile:1.4
 FROM nvidia/cuda:11.8.0-runtime-ubuntu22.04
 
@@ -22,7 +23,7 @@ RUN python3.10 -m venv ${VENV_PATH} && \
 
 WORKDIR /app
 
-# Copy everything. CI will ideally populate LFS in workspace (actions/checkout lfs:true).
+# Copy code (CI runner should have LFS objects checked out already)
 COPY . /app
 
 # Best-effort: if .git exists, attempt git-lfs checkout inside the image (non-fatal).
@@ -44,12 +45,12 @@ RUN ${VENV_PATH}/bin/pip install --no-cache-dir \
       -i https://www.paddlepaddle.org.cn/packages/stable/cu118/ && \
     ${VENV_PATH}/bin/pip install --no-cache-dir "paddlex[ocr]==3.3.6"
 
-# Ensure log directories exist so host script can tail logs
+# Ensure log directories exist
 RUN mkdir -p /var/log/supervisor /var/log/ocr && \
     touch /var/log/supervisor/supervisord.log /var/log/ocr/ocr_worker.log /var/log/ocr/ocr_worker.err /var/log/ocr/gunicorn.log /var/log/ocr/gunicorn.err
 
 WORKDIR ${APP_DIR}
 EXPOSE 7001
 
-# Keep gunicorn as PID 1 — your build_and_run.sh will manage supervisord for worker.
+# Keep gunicorn as PID 1 — build_and_run.sh will manage supervisord for worker.
 CMD ["/opt/venv/bin/gunicorn","main:app","--worker-class","uvicorn.workers.UvicornWorker","--workers","2","--bind","0.0.0.0:7001"]

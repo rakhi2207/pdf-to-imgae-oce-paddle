@@ -1,6 +1,5 @@
 name: CI/CD Pipeline - OCR Engine Model
 
-# static environment values you provided
 env:
   AWS_ACCOUNT_ID: 975050026569
   AWS_REGION: us-west-2
@@ -19,8 +18,6 @@ jobs:
   build_and_deploy:
     name: Build, Push to ECR & Run on Runner
     runs-on: self-hosted-dind
-    # If your self-hosted runner requires a container image for tools, you can re-enable `container:` like before.
-    # container: pti-docker.repo.clarivate.io/ghar:latest
 
     steps:
       - name: Checkout repository (with LFS)
@@ -33,7 +30,6 @@ jobs:
         id: image-info
         shell: bash
         run: |
-          # Resolve branch/tag/ref into a clean name for tagging
           if [[ "$GITHUB_REF" == refs/heads/* ]]; then
             REF_NAME=${GITHUB_REF#refs/heads/}
           elif [[ "$GITHUB_REF" == refs/tags/* ]]; then
@@ -60,7 +56,7 @@ jobs:
       - name: Login to Amazon ECR
         uses: aws-actions/amazon-ecr-login@v2
 
-      - name: Set up QEMU and Docker Buildx (for better caching / multi-platform if needed)
+      - name: Set up QEMU and Docker Buildx
         uses: docker/setup-buildx-action@v2
 
       - name: Build Docker image (buildx)
@@ -93,7 +89,6 @@ jobs:
 
       - name: Run build_and_run.sh on self-hosted runner (pull mode)
         env:
-          # instruct the script to pull the just-pushed image
           PULL_IMAGE: "true"
           IMAGE_TAG: ${{ steps.image-info.outputs.image-tag }}
           WORKER_ENABLE: "true"
@@ -116,4 +111,3 @@ jobs:
           echo
           echo "=== Gunicorn log (last 80 lines) ==="
           docker exec -it "$CONTAINER_NAME" bash -lc "tail -n 80 /var/log/ocr/gunicorn.log || echo 'no web log yet'"
-
