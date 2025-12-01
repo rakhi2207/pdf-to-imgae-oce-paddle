@@ -156,11 +156,23 @@ jobs:
           docker ps --format "table {{.Names}}\t{{.Image}}\t{{.Status}}\t{{.Ports}}"
 
       - name: Tail initial logs (worker + web) - best effort
+        shell: bash
         run: |
           CONTAINER_NAME="ocr-gpu"
-          echo "=== Worker log (last 80 lines) ==="
-          docker exec -it "$CONTAINER_NAME" bash -lc "tail -n 80 /var/log/ocr/ocr_worker.log || echo 'no worker log yet'"
+          echo "=== Docker containers (brief) ==="
+          docker ps --format "table {{.Names}}\t{{.Image}}\t{{.Status}}\t{{.Ports}}"
           echo
-          echo "=== Gunicorn log (last 80 lines) ==="
-          docker exec -it "$CONTAINER_NAME" bash -lc "tail -n 80 /var/log/ocr/gunicorn.log || echo 'no web log yet'"
+
+          if docker ps --format '{{.Names}}' | grep -q "^${CONTAINER_NAME}$"; then
+            echo "=== Worker log (last 80 lines) ==="
+            docker exec -it "$CONTAINER_NAME" bash -lc "tail -n 80 /var/log/ocr/ocr_worker.log || echo 'no worker log yet'"
+
+            echo
+            echo "=== Gunicorn log (last 80 lines) ==="
+            docker exec -it "$CONTAINER_NAME" bash -lc "tail -n 80 /var/log/ocr/gunicorn.log || echo 'no web log yet'"
+          else
+            echo "Container '${CONTAINER_NAME}' not found. Skipping log tail."
+            exit 0
+          fi
+
 
