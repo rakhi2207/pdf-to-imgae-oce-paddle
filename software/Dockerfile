@@ -24,6 +24,16 @@ WORKDIR /app
 # Copy code
 COPY . /app
 
+# -----------------------------------------
+# ✅ FIX 1: Move your actual service folder
+# From: /app/software/service
+# To:   /app/service
+# -----------------------------------------
+RUN if [ -d /app/software/service ]; then \
+      rm -rf /app/service; \
+      mv /app/software/service /app/service; \
+    fi
+
 # Best-effort: if .git exists, attempt git-lfs checkout inside the image (non-fatal).
 RUN set -eux; \
     if [ -d .git ]; then \
@@ -32,9 +42,13 @@ RUN set -eux; \
       git lfs checkout || true; \
     fi
 
-# Install Python deps (if present) into venv
-RUN if [ -f service/requirements.txt ]; then \
-      ${VENV_PATH}/bin/pip install --no-cache-dir -r service/requirements.txt ; \
+# ---------------------------------------------------------------
+# ✅ FIX 2: Install requirements from correct path
+# Previously: service/requirements.txt   (WRONG)
+# Now:       /app/service/requirements.txt (CORRECT)
+# ---------------------------------------------------------------
+RUN if [ -f /app/service/requirements.txt ]; then \
+      ${VENV_PATH}/bin/pip install --no-cache-dir -r /app/service/requirements.txt ; \
     fi
 
 # Defensive: ensure gunicorn & uvicorn exist
@@ -48,7 +62,8 @@ RUN ${VENV_PATH}/bin/pip install --no-cache-dir \
 
 # Ensure log directories exist
 RUN mkdir -p /var/log/supervisor /var/log/ocr && \
-    touch /var/log/supervisor/supervisord.log /var/log/ocr/ocr_worker.log /var/log/ocr/ocr_worker.err /var/log/ocr/gunicorn.log /var/log/ocr/gunicorn.err
+    touch /var/log/supervisor/supervisord.log /var/log/ocr/ocr_worker.log \
+          /var/log/ocr/ocr_worker.err /var/log/ocr/gunicorn.log /var/log/ocr/gunicorn.err
 
 WORKDIR ${APP_DIR}
 EXPOSE 7001
