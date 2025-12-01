@@ -1,11 +1,9 @@
 # software/Dockerfile
-# syntax=docker/dockerfile:1.4
 FROM nvidia/cuda:11.8.0-runtime-ubuntu22.04
 
 ENV DEBIAN_FRONTEND=noninteractive
 ENV VENV_PATH=/opt/venv
 ENV APP_DIR=/app/service
-ENV WORKER_SCRIPT=/app/service/workers/ocr_background_worker.py
 ENV PATH="${VENV_PATH}/bin:${PATH}"
 
 # Install system deps + supervisor + git-lfs
@@ -23,7 +21,7 @@ RUN python3.10 -m venv ${VENV_PATH} && \
 
 WORKDIR /app
 
-# Copy code (CI runner should have LFS objects checked out already)
+# Copy code early (so requirements are available)
 COPY . /app
 
 # Best-effort: if .git exists, attempt git-lfs checkout inside the image (non-fatal).
@@ -34,12 +32,15 @@ RUN set -eux; \
       git lfs checkout || true; \
     fi
 
-# Install Python deps (if present)
+# Install Python deps (if present) into venv
 RUN if [ -f service/requirements.txt ]; then \
       ${VENV_PATH}/bin/pip install --no-cache-dir -r service/requirements.txt ; \
     fi
 
-# Install Paddle GPU and PaddleX (pinned)
+# Ensure gunicorn/uvicorn installed at minimum (defensive)
+RUN ${VENV_PATH}/bin/pip install --no-cache-dir gunicorn uvicorn || true
+
+# Install Paddle GPU and PaddleX (pinned) — keep if needed
 RUN ${VENV_PATH}/bin/pip install --no-cache-dir \
       paddlepaddle-gpu==3.2.0 \
       -i https://www.paddlepaddle.org.cn/packages/stable/cu118/ && \
@@ -52,5 +53,5 @@ RUN mkdir -p /var/log/supervisor /var/log/ocr && \
 WORKDIR ${APP_DIR}
 EXPOSE 7001
 
-# Keep gunicorn as PID 1 — build_and_run.sh will manage supervisord for worker.
+# Keep gunicorn as the main container process
 CMD ["/opt/venv/bin/gunicorn","main:app","--worker-class","uvicorn.workers.UvicornWorker","--workers","2","--bind","0.0.0.0:7001"]
