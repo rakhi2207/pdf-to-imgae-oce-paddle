@@ -131,24 +131,24 @@ jobs:
           docker push "$IMAGE_TAG"
           echo "✅ Image pushed successfully: $IMAGE_TAG"
 
-      - name: Make runner script executable
-        run: |
-          if [ -f ./scripts/build_and_run.sh ]; then
-            chmod +x ./scripts/build_and_run.sh
-          else
-            echo "WARN: scripts/build_and_run.sh not found. Ensure script is present in repo."
-          fi
+      # - name: Make runner script executable
+      #   run: |
+      #     if [ -f ./scripts/build_and_run.sh ]; then
+      #       chmod +x ./scripts/build_and_run.sh
+      #     else
+      #       echo "WARN: scripts/build_and_run.sh not found. Ensure script is present in repo."
+      #     fi
 
-      - name: Run build_and_run.sh on self-hosted runner (pull mode)
-        env:
-          PULL_IMAGE: "true"
-          IMAGE_TAG: ${{ env.IMAGE_TAG }}
-          WORKER_ENABLE: "true"
-          WORKER_SCRIPT: "/app/service/workers/ocr_background_worker.py"
-        shell: bash
-        run: |
-          echo "== Running build_and_run.sh in PULL mode (will pull $IMAGE_TAG) =="
-          ./scripts/build_and_run.sh
+      # - name: Run build_and_run.sh on self-hosted runner (pull mode)
+      #   env:
+      #     PULL_IMAGE: "true"
+      #     IMAGE_TAG: ${{ env.IMAGE_TAG }}
+      #     WORKER_ENABLE: "true"
+      #     WORKER_SCRIPT: "/app/service/workers/ocr_background_worker.py"
+      #   shell: bash
+      #   run: |
+      #     echo "== Running build_and_run.sh in PULL mode (will pull $IMAGE_TAG) =="
+      #     ./scripts/build_and_run.sh
 
       - name: Quick verification - container status
         run: |
