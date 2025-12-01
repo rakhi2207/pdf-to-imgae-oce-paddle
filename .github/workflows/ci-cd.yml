@@ -20,23 +20,15 @@ jobs:
     runs-on: self-hosted-dind
 
     steps:
-      - name: Checkout repository (with LFS)
-        uses: actions/checkout@v4
-        with:
-          lfs: false
-          fetch-depth: 0
-
+      # --- ensure git-lfs exists on the runner before checkout (so lfs:true won't fail) ---
       - name: Ensure git-lfs is installed on runner
         shell: bash
         run: |
           set -euo pipefail
-          echo "Checking for git-lfs..."
           if command -v git-lfs >/dev/null 2>&1; then
             echo "git-lfs already installed: $(git lfs version)"
             exit 0
           fi
-
-          echo "Attempting apt (Debian/Ubuntu) install..."
           if command -v apt-get >/dev/null 2>&1; then
             sudo apt-get update
             sudo apt-get install -y ca-certificates curl gnupg || true
@@ -47,8 +39,6 @@ jobs:
             echo "Installed git-lfs: $(git lfs version)"
             exit 0
           fi
-
-          echo "Attempting yum (RHEL/CentOS/Amazon Linux) install..."
           if command -v yum >/dev/null 2>&1; then
             curl -s https://packagecloud.io/install/repositories/github/git-lfs/script.rpm.sh | sudo bash
             sudo yum install -y git-lfs
@@ -56,10 +46,45 @@ jobs:
             echo "Installed git-lfs: $(git lfs version)"
             exit 0
           fi
-
-          echo "Could not auto-install git-lfs on this runner. Please install git-lfs on the runner host manually."
+          echo "Could not auto-install git-lfs on this runner. Please install git-lfs manually."
           exit 1
 
+      - name: Checkout repository (with LFS)
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+          fetch-depth: 0
+
+      - name: Set image tag (robust)
+        id: image-info
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "GITHUB_REF='${GITHUB_REF:-}'"
+          REF_NAME=""
+          if [[ "${GITHUB_REF:-}" == refs/heads/* ]]; then
+            REF_NAME=${GITHUB_REF#refs/heads/}
+          elif [[ "${GITHUB_REF:-}" == refs/tags/* ]]; then
+            REF_NAME=${GITHUB_REF#refs/tags/}
+          fi
+
+          # If we couldn't derive a nice ref name, fall back to short SHA
+          if [ -z "$REF_NAME" ]; then
+            SHORT_SHA=$(echo "${GITHUB_SHA:-}" | cut -c1-8)
+            REF_NAME="$SHORT_SHA"
+          fi
+
+          # sanitize (replace slashes)
+          CLEAN_REF_NAME=$(echo "$REF_NAME" | sed 's/[\/ ]/-/g')
+
+          IMAGE_TAG="${ECR_REPOSITORY}:${CLEAN_REF_NAME}"
+          echo "Using image tag: $IMAGE_TAG"
+
+          # Export for later steps
+          echo "IMAGE_TAG=$IMAGE_TAG" >> $GITHUB_ENV
+          # Also set as step output for scripts that read outputs
+          echo "image-tag=$IMAGE_TAG" >> $GITHUB_OUTPUT
+          echo "branch-name=$CLEAN_REF_NAME" >> $GITHUB_OUTPUT
 
       - name: Configure AWS credentials (assume role)
         uses: aws-actions/configure-aws-credentials@v4
@@ -77,8 +102,14 @@ jobs:
 
       - name: Build Docker image (buildx)
         env:
-          IMAGE_TAG: ${{ steps.image-info.outputs.image-tag }}
+          # Use the env variable (set by the previous step). Provide fallback if empty.
+          IMAGE_TAG: ${{ env.IMAGE_TAG }}
         run: |
+          set -euo pipefail
+          if [ -z "${IMAGE_TAG:-}" ]; then
+            echo "WARNING: IMAGE_TAG empty — falling back to ${ECR_REPOSITORY}:latest"
+            IMAGE_TAG="${ECR_REPOSITORY}:latest"
+          fi
           echo "🏗️ Building Docker image: $IMAGE_TAG"
           docker buildx build \
             --platform linux/amd64 \
@@ -89,8 +120,13 @@ jobs:
 
       - name: Push image to Amazon ECR
         env:
-          IMAGE_TAG: ${{ steps.image-info.outputs.image-tag }}
+          IMAGE_TAG: ${{ env.IMAGE_TAG }}
         run: |
+          set -euo pipefail
+          if [ -z "${IMAGE_TAG:-}" ]; then
+            echo "IMAGE_TAG empty — using fallback ${ECR_REPOSITORY}:latest"
+            IMAGE_TAG="${ECR_REPOSITORY}:latest"
+          fi
           echo "🚀 Pushing Docker image to ECR: $IMAGE_TAG"
           docker push "$IMAGE_TAG"
           echo "✅ Image pushed successfully: $IMAGE_TAG"
@@ -106,7 +142,7 @@ jobs:
       - name: Run build_and_run.sh on self-hosted runner (pull mode)
         env:
           PULL_IMAGE: "true"
-          IMAGE_TAG: ${{ steps.image-info.outputs.image-tag }}
+          IMAGE_TAG: ${{ env.IMAGE_TAG }}
           WORKER_ENABLE: "true"
           WORKER_SCRIPT: "/app/service/workers/ocr_background_worker.py"
         shell: bash
@@ -127,3 +163,4 @@ jobs:
           echo
           echo "=== Gunicorn log (last 80 lines) ==="
           docker exec -it "$CONTAINER_NAME" bash -lc "tail -n 80 /var/log/ocr/gunicorn.log || echo 'no web log yet'"
+
