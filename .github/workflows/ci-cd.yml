@@ -1,8 +1,11 @@
 name: CI/CD Pipeline - OCR Engine Model
+
+# static environment values you provided
 env:
   AWS_ACCOUNT_ID: 975050026569
   AWS_REGION: us-west-2
   ECR_REPOSITORY: 975050026569.dkr.ecr.us-west-2.amazonaws.com/pr-ec2-ocr-engine-model
+
 permissions:
   id-token: write
   contents: read
@@ -13,18 +16,24 @@ on:
   workflow_dispatch:
 
 jobs:
-  build_docker_image:
-    name: Build and Push Docker Image
+  build_and_deploy:
+    name: Build, Push to ECR & Run on Runner
     runs-on: self-hosted-dind
-    container: pti-docker.repo.clarivate.io/ghar:latest
+    # If your self-hosted runner requires a container image for tools, you can re-enable `container:` like before.
+    # container: pti-docker.repo.clarivate.io/ghar:latest
+
     steps:
-      - name: Checkout code
+      - name: Checkout repository (with LFS)
         uses: actions/checkout@v4
+        with:
+          lfs: true
+          fetch-depth: 0
 
       - name: Set image tag
         id: image-info
         shell: bash
         run: |
+          # Resolve branch/tag/ref into a clean name for tagging
           if [[ "$GITHUB_REF" == refs/heads/* ]]; then
             REF_NAME=${GITHUB_REF#refs/heads/}
           elif [[ "$GITHUB_REF" == refs/tags/* ]]; then
@@ -33,14 +42,14 @@ jobs:
             REF_NAME=${GITHUB_REF}
           fi
           CLEAN_REF_NAME=$(echo "$REF_NAME" | sed 's/\//-/g')
-          IMAGE_TAG=$ECR_REPOSITORY:$CLEAN_REF_NAME
+          IMAGE_TAG=${ECR_REPOSITORY}:${CLEAN_REF_NAME}
           echo "CLEAN_REF_NAME=$CLEAN_REF_NAME" >> $GITHUB_ENV
           echo "IMAGE_TAG=$IMAGE_TAG" >> $GITHUB_ENV
           echo "image-tag=$IMAGE_TAG" >> $GITHUB_OUTPUT
           echo "branch-name=$REF_NAME" >> $GITHUB_OUTPUT
           echo "🏷️ Image tag: $IMAGE_TAG"
 
-      - name: Configure AWS credentials
+      - name: Configure AWS credentials (assume role)
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: arn:aws:iam::975050026569:role/ocr-gpu-engine
@@ -51,22 +60,60 @@ jobs:
       - name: Login to Amazon ECR
         uses: aws-actions/amazon-ecr-login@v2
 
-      - name: Build Docker image
+      - name: Set up QEMU and Docker Buildx (for better caching / multi-platform if needed)
+        uses: docker/setup-buildx-action@v2
+
+      - name: Build Docker image (buildx)
+        env:
+          IMAGE_TAG: ${{ steps.image-info.outputs.image-tag }}
         run: |
-          echo "🏗️ Building Docker image for: $REF_NAME"
-          echo "🏷️ Image tag: $IMAGE_TAG"
-          docker build \
+          echo "🏗️ Building Docker image: $IMAGE_TAG"
+          docker buildx build \
             --platform linux/amd64 \
-            --tag $IMAGE_TAG \
+            --tag "$IMAGE_TAG" \
             --file software/Dockerfile \
+            --load \
             .
-          echo "✅ Docker image built successfully"
-          echo "📦 Image: $IMAGE_TAG"
 
       - name: Push image to Amazon ECR
+        env:
+          IMAGE_TAG: ${{ steps.image-info.outputs.image-tag }}
         run: |
-          echo "🚀 Pushing Docker image to ECR"
-          docker push $IMAGE_TAG
-          echo "✅ Image pushed successfully to ECR"
-          echo "📍 Repository: $ECR_REPOSITORY"
-          echo "🏷️ Tag: $CLEAN_REF_NAME"
+          echo "🚀 Pushing Docker image to ECR: $IMAGE_TAG"
+          docker push "$IMAGE_TAG"
+          echo "✅ Image pushed successfully: $IMAGE_TAG"
+
+      - name: Make runner script executable
+        run: |
+          if [ -f ./scripts/build_and_run.sh ]; then
+            chmod +x ./scripts/build_and_run.sh
+          else
+            echo "WARN: scripts/build_and_run.sh not found. Ensure script is present in repo."
+          fi
+
+      - name: Run build_and_run.sh on self-hosted runner (pull mode)
+        env:
+          # instruct the script to pull the just-pushed image
+          PULL_IMAGE: "true"
+          IMAGE_TAG: ${{ steps.image-info.outputs.image-tag }}
+          WORKER_ENABLE: "true"
+          WORKER_SCRIPT: "/app/service/workers/ocr_background_worker.py"
+        shell: bash
+        run: |
+          echo "== Running build_and_run.sh in PULL mode (will pull $IMAGE_TAG) =="
+          ./scripts/build_and_run.sh
+
+      - name: Quick verification - container status
+        run: |
+          echo "=== Docker containers (brief) ==="
+          docker ps --format "table {{.Names}}\t{{.Image}}\t{{.Status}}\t{{.Ports}}"
+
+      - name: Tail initial logs (worker + web) - best effort
+        run: |
+          CONTAINER_NAME="ocr-gpu"
+          echo "=== Worker log (last 80 lines) ==="
+          docker exec -it "$CONTAINER_NAME" bash -lc "tail -n 80 /var/log/ocr/ocr_worker.log || echo 'no worker log yet'"
+          echo
+          echo "=== Gunicorn log (last 80 lines) ==="
+          docker exec -it "$CONTAINER_NAME" bash -lc "tail -n 80 /var/log/ocr/gunicorn.log || echo 'no web log yet'"
+
