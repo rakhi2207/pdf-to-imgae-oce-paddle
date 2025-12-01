@@ -1,21 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Usage:
-#  Local build & run (default):
-#    ./scripts/build_and_run.sh
-#  CI-run (pull image from ECR after push):
-#    IMAGE_TAG=account.dkr.ecr.region.amazonaws.com/repo:tag PULL_IMAGE=true ./scripts/build_and_run.sh
-
 IMAGE_NAME="${IMAGE_NAME:-pr-bts-ocr-tool-python:local}"
-DOCKERFILE_PATH="${DOCKERFILE_PATH:-./Dockerfile}"
+DOCKERFILE_PATH="${DOCKERFILE_PATH:-./software/Dockerfile}"
 BUILD_CONTEXT="${BUILD_CONTEXT:-.}"
 CONTAINER_NAME="${CONTAINER_NAME:-ocr-gpu}"
 
 WORKER_ENABLE=${WORKER_ENABLE:-true}
 WORKER_SCRIPT=${WORKER_SCRIPT:-"/app/service/workers/ocr_background_worker.py"}
 
-# If PULL_IMAGE=true, require IMAGE_TAG env var
 PULL_IMAGE=${PULL_IMAGE:-false}
 IMAGE_TAG=${IMAGE_TAG:-}
 
@@ -27,8 +20,7 @@ echo
 
 echo "== Ensure git-lfs on host (best-effort) =="
 if ! command -v git-lfs >/dev/null 2>&1; then
-  echo "git-lfs not found. Please install git-lfs on host/runner (sudo apt install git-lfs)."
-  # not exiting — LFS is optional if CI already checked out LFS objects.
+  echo "git-lfs not found on host. Please install git-lfs on host/runner (sudo apt install git-lfs). Continuing (Dockerfile tries best-effort)."
 else
   git lfs install || true
   git lfs fetch || true
@@ -60,10 +52,8 @@ docker run -d --name "$CONTAINER_NAME" --gpus all \
 
 echo "Container started (detached)."
 
-# Ensure logs directories exist inside container and prepare supervisord conf
 docker exec -i "$CONTAINER_NAME" bash -lc "mkdir -p /var/log/supervisor /var/log/ocr || true; touch /var/log/supervisor/supervisord.log /var/log/ocr/ocr_worker.log /var/log/ocr/ocr_worker.err /var/log/ocr/gunicorn.log || true"
 
-# Write the worker.conf inside container (only supervises worker).
 docker exec -i "$CONTAINER_NAME" bash -lc "cat > /etc/supervisor/worker.conf <<'EOF'
 [unix_http_server]
 file=/tmp/supervisor.sock
