@@ -1,3 +1,4 @@
+import json
 from fastapi import  UploadFile, File, HTTPException, Form
 from typing import Optional
 import uuid
@@ -35,7 +36,7 @@ class UploadHandler:
 
         # Create job and job folder
         job_id = str(uuid.uuid4())
-        job_dir = f"input/{filename}_{job_id}"
+        job_dir = f"input/{job_id}_{filename}"
 
         #Upload file to S3
         self.s3_client.upload_file(job_dir, await file.read())
@@ -58,3 +59,48 @@ class UploadHandler:
         # Return 202 Accepted with Location header to poll job status
         headers = {"Location": f"/v2/ocr/job/{job_id}"}
         return JSONResponse({"job_id": job_id}, status_code=202, headers=headers)
+            
+    def get_job_info(self, job_id: str):
+        """
+            Get job status. If job is DONE and has an output_path, includes a result_url to download.
+        """
+        db = SessionLocal()
+        try:
+            job = db.query(Job).filter(Job.job_id == job_id).one_or_none()
+        finally:
+            db.close()
+
+        if not job:
+            raise HTTPException(status_code=404, detail="job not found")
+
+        result_url = None
+        if job.output_path:
+        # Provide a friendly result URL that points to the API result endpoint
+            result_url = f"/v2/ocr/result/{job_id}"
+        
+        return {
+            "job_id": job.job_id,
+            "status": job.status.value,
+            "output_path": job.output_path or None,
+            "annotate": getattr(job, "annotate", False),
+            "result_url": result_url,
+        }
+    
+    async def getResultJsonFromS3(self, jobId: str):
+        """Fetching Result json form s3"""
+        try:
+            jobData = self.get_job_info(jobId)
+
+            if jobData["status"] != JobStatus.DONE.value or not jobData["output_path"]:
+                raise HTTPException(status_code=400, detail="Job not completed or no output available")
+            
+            result_data = await self.s3_client.download_file(jobData["output_path"])
+            if result_data is None:
+                raise HTTPException(status_code=500, detail="Failed to download result from S3")
+
+            result_json = json.loads(result_data.decode("utf-8"))
+
+            return result_json
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"Error fetching result: {str(e)}")
+            

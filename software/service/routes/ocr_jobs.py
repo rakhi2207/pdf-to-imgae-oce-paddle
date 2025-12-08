@@ -91,42 +91,15 @@ async def upload_file(
 
 @router.get("/job/{job_id}")
 def get_job(job_id: str):
-    """
-    Get job status. If job is DONE and has an output_path, includes a result_url to download.
-    """
-    db = SessionLocal()
-    try:
-        job = db.query(Job).filter(Job.job_id == job_id).one_or_none()
-    finally:
-        db.close()
-
-    if not job:
-        raise HTTPException(status_code=404, detail="job not found")
-
-    result_url = None
-    if job.output_path:
-        # Provide a friendly result URL that points to the API result endpoint
-        result_url = f"/v2/ocr/result/{job_id}"
-
-    return {
-        "job_id": job.job_id,
-        "status": job.status.value,
-        "output_path": job.output_path or None,
-        "annotate": getattr(job, "annotate", False),
-        "result_url": result_url,
-    }
+    uploadHandler = UploadHandler()
+    return  uploadHandler.get_job_info(job_id)
 
 
 @router.get("/result/{job_id}")
-def get_result(job_id: str):
+async def get_result(job_id: str):
     """
     Serve the final result.json for a completed job if available.
     Falls back to 404 if not present.
     """
-    output_dir = OUTPUT_ROOT / job_id
-    result_file = output_dir / "result.json"
-    if not result_file.exists():
-        raise HTTPException(status_code=404, detail="result not found")
-
-    # Return the JSON file as file download (client can fetch and parse)
-    return FileResponse(path=str(result_file), filename="result.json", media_type="application/json")
+    uploadHandler = UploadHandler()
+    return await uploadHandler.getResultJsonFromS3(job_id)
