@@ -103,4 +103,61 @@ class UploadHandler:
             return result_json
         except Exception as e:
             raise HTTPException(status_code=500, detail=f"Error fetching result: {str(e)}")
+<<<<<<< Updated upstream
             
+=======
+        
+    def getWhiteOutFile(self, jobId: str, fig_type: FigTextType):
+        """Fetching Whiteout file form s3"""
+        try:
+            jobData = self.get_job_info(jobId)
+
+            if jobData["status"] != JobStatus.DONE.value or not jobData["output_path"] or jobData["extraction_type"] != fig_type:
+                raise HTTPException(status_code=400, detail="Job not completed or no output available")
+
+            result_data = self.s3_client.get_presigned_url(jobData["output_path"])
+            if result_data is None:
+                raise HTTPException(status_code=500, detail="Failed to download whiteout file from S3")
+
+            return {"output_url": result_data}
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"Error fetching whiteout file: {str(e)}")
+        
+
+    async def getFigTextZip(self, file: UploadFile = File(...), fig_type: FigTextType = Query(..., description="Select extraction type")):
+        filename = file.filename or ""
+        safe_name = self._safe_filename(filename)
+        lower = safe_name.lower()
+        is_pdf = lower.endswith(".pdf")
+        is_image = file.content_type.startswith("image/") or lower.endswith((".png", ".jpg", ".jpeg", ".tiff", ".bmp", ".gif"))
+
+        if not (is_pdf or is_image):
+            raise HTTPException(status_code=400, detail="Only PDF or image files accepted")
+        
+
+        # Create job and job folder
+        job_id = str(uuid.uuid4())
+        job_dir = f"input/different_extraction/{job_id}_{filename}"
+
+        #Upload file to S3
+        self.s3_client.upload_file(job_dir, await file.read())
+
+        # Create DB job entry (pending)
+        db = SessionLocal()
+        try:
+            job = Job(
+                job_id=job_id,
+                status=JobStatus.PENDING,
+                extraction_type=fig_type,
+                input_path=str(job_dir),
+                output_path="",
+            )
+            db.add(job)
+            db.commit()
+        finally:
+            db.close()
+
+        # Return 202 Accepted with Location header to poll job status
+        headers = {"Location": f"/v2/ocr/job/{job_id}"}
+        return JSONResponse({"job_id": job_id}, status_code=202, headers=headers)
+>>>>>>> Stashed changes

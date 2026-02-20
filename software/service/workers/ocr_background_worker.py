@@ -370,8 +370,13 @@ from pathlib import Path
 import logging
 
 # Optionally add local PaddleOCR repo to PYTHONPATH (adjust if required)
+<<<<<<< Updated upstream
 # sys.path.append(r"C:\Users\U6076861\OneDrive - Clarivate Analytics\Documents\proof\pr-bts-ocr-tool-python\software\PaddleOCR")
 sys.path.append("/app/service/PaddleOCR")
+=======
+sys.path.append(r"C:\pr-ec2-ocr-engine-model\software\service\PaddleOCR")
+# sys.path.append("/app/service/PaddleOCR")
+>>>>>>> Stashed changes
 
 # allow imports from repo root
 sys.path.append(os.path.dirname(os.path.dirname(__file__)))
